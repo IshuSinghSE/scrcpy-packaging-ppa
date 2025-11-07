@@ -1,0 +1,26 @@
+Source: scrcpy
+Section: utils
+Priority: optional
+Maintainer: IshuSinghSE <ishu.111636@yahoo.com> 
+Build-Depends: debhelper-compat (= 13),
+               meson (>= 0.59.0),
+               ninja-build,
+               pkg-config,
+               gcc,
+               libavcodec-dev,
+               libavdevice-dev,
+               libavformat-dev,
+               libavutil-dev,
+               libswresample-dev,
+               libsdl2-dev,
+               libusb-1.0-0-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/Genymobile/scrcpy
+
+Package: scrcpy
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+         scrcpy-server (= VERSION_PLACEHOLDER)
+Description: Display and control your Android device
+ scrcpy provides display and control of Android devices connected on USB
+ (or over-TCP/IP). It does not require any root access.

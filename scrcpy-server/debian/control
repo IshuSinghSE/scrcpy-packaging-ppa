@@ -1,0 +1,13 @@
+Source: scrcpy-server
+Section: utils
+Priority: optional
+Maintainer: IshuSinghSE <ishu.111636@yahoo.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/Genymobile/scrcpy
+
+Package: scrcpy-server
+Architecture: all
+Description: Server binary for scrcpy
+ This package contains the pre-built server binary required by
+ the scrcpy client to display and control Android devices.

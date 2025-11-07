@@ -1,0 +1,31 @@
+
+# Build and packaging artifacts
+*.build
+*.changes
+*.dsc
+*.tar.gz
+*.tar.xz
+*.deb
+*.log
+*.orig.tar.*
+*.buildinfo
+*.debhelper/
+builddir/
+build/
+scrcpy-server-build/
+scrcpy-client-build/
+__pycache__/
+
+# Editor/IDE files
+.vscode/
+.idea/
+*.swp
+*~
+
+# Secrets and temp
+ppa_gpg_key.asc
+temp/
+.env
+.DS_Store
+.coverage
+.pytest_cache/

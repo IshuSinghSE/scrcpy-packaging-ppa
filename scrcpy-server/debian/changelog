@@ -1,0 +1,5 @@
+scrcpy-server (3.3.3-1~ppa1~noble4) noble; urgency=medium
+
+  * Initial PPA release of pre-built server (match client noble4 upload).
+
+ -- IshuSinghSE <ishu.111636@yahoo.com>  Fri, 07 Nov 2025 12:30:00 +0530

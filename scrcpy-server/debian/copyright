@@ -1,0 +1,12 @@
+Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: scrcpy
+Upstream-Contact: Genymobile <https://github.com/Genymobile>
+Source: https://github.com/Genymobile/scrcpy
+
+Files: *
+Copyright: ASL 2.0 or as upstream states
+License: Apache-2.0
+
+Files: usr/share/scrcpy/scrcpy-server
+Copyright: Genymobile
+License: Apache-2.0

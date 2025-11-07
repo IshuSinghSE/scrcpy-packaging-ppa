@@ -1,0 +1,116 @@
+name: Build and Upload to PPA
+
+on:
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+    inputs:
+      scrcpy_version:
+        description: 'scrcpy version tag (e.g., v3.3.3)'
+        required: true
+        default: 'v3.3.3'
+      ppa_target:
+        description: 'PPA release (e.g., noble)'
+        required: true
+        default: 'noble'
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 1. Checkout Packaging Repo
+      uses: actions/checkout@v4
+
+    - name: 2. Install Build Tools
+      run: |
+        sudo apt update
+        sudo apt install -y build-essential devscripts debhelper dput gnupg
+
+    - name: 2b. Import GPG Key and Write dput.cf
+      run: |
+        echo "$PPA_GPG_KEY" | gpg --batch --import
+        echo "$DPUT_CONFIG" > ~/.dput.cf
+        echo "allow-loopback-pinentry" >> ~/.gnupg/gpg-agent.conf
+        echo "pinentry-mode loopback" >> ~/.gnupg/gpg.conf
+        gpgconf --kill gpg-agent || true
+      env:
+        PPA_GPG_KEY: ${{ secrets.PPA_GPG_KEY }}
+        DPUT_CONFIG: ${{ secrets.DPUT_CONFIG }}
+
+    # --- Build and Upload scrcpy-server ---
+    - name: 3. Compute Next Noble Suffix
+      id: noblever
+      run: |
+        VERSION=$(echo ${{ github.event.inputs.scrcpy_version }} | sed 's/^v//')
+        PPA_TARGET=${{ github.event.inputs.ppa_target }}
+        # Query Launchpad for existing versions
+        curl -s "https://launchpad.net/~ihskas/+archive/ubuntu/scrcpy/+sourcepub?field.name_filter=scrcpy-server&field.version_filter=${VERSION}-1~ppa1~${PPA_TARGET}" > lp.html
+        # Find all nobleN suffixes
+        NOBLE_MAX=$(grep -o "${VERSION}-1~ppa1~${PPA_TARGET}[0-9]\+" lp.html | sed "s/.*${PPA_TARGET}//" | sort -n | tail -1)
+        if [ -z "$NOBLE_MAX" ]; then NOBLE_NEXT=1; else NOBLE_NEXT=$((NOBLE_MAX+1)); fi
+        echo "noble_next=$NOBLE_NEXT" >> $GITHUB_OUTPUT
+        echo "ppa_version_suffix=1~ppa1~${PPA_TARGET}$NOBLE_NEXT" >> $GITHUB_OUTPUT
+
+    - name: 3b. Prepare scrcpy-server Source
+      run: |
+        VERSION=$(echo ${{ github.event.inputs.scrcpy_version }} | sed 's/^v//')
+        PPA_VERSION_SUFFIX="${{ steps.noblever.outputs.ppa_version_suffix }}"
+        # Download the pre-built server
+        wget https://github.com/Genymobile/scrcpy/releases/download/${{ github.event.inputs.scrcpy_version }}/scrcpy-server-${{ github.event.inputs.scrcpy_version }} -O scrcpy-server
+        # Create the package directory
+        mkdir -p scrcpy-server-build/scrcpy-server-$VERSION
+        cp scrcpy-server scrcpy-server-build/scrcpy-server-$VERSION/
+        cp -r scrcpy-server/debian scrcpy-server-build/scrcpy-server-$VERSION/
+        # Update the changelog with the correct version
+        cd scrcpy-server-build/scrcpy-server-$VERSION
+        dch -v "${VERSION}-${PPA_VERSION_SUFFIX}" "Automated PPA build for ${{ github.event.inputs.scrcpy_version }}."
+        dch -r "" --distribution ${{ github.event.inputs.ppa_target }}
+
+    - name: 4. Build and Upload scrcpy-server
+      run: |
+        VERSION=$(echo ${{ github.event.inputs.scrcpy_version }} | sed 's/^v//')
+        cd scrcpy-server-build/scrcpy-server-$VERSION
+        export DEB_SIGN_KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')
+        debuild -S -sa --no-sign --sign-key=$DEB_SIGN_KEYID --gpg-options="--pinentry-mode loopback --passphrase $PPA_GPG_PASSPHRASE"
+        cd ..
+        dput ppa:ihskas/scrcpy scrcpy-server_${VERSION}-*.changes
+      env:
+        PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}
+
+    # --- Build and Upload scrcpy (client) ---
+    - name: 5. Prepare scrcpy (client) Source
+      run: |
+        VERSION=$(echo ${{ github.event.inputs.scrcpy_version }} | sed 's/^v//')
+        PPA_VERSION_SUFFIX="${{ steps.noblever.outputs.ppa_version_suffix }}"
+
+        # Download and extract the client source code
+        wget https://github.com/Genymobile/scrcpy/archive/refs/tags/${{ github.event.inputs.scrcpy_version }}.tar.gz
+        tar -xvf ${{ github.event.inputs.scrcpy_version }}.tar.gz
+        
+        # Create the .orig tarball (required for non-native packages)
+        mv ${{ github.event.inputs.scrcpy_version }}.tar.gz scrcpy_${VERSION}.orig.tar.gz
+        
+        # Copy debian packaging into the source
+        cd scrcpy-$VERSION
+        cp -r ../scrcpy/debian .
+        
+        # *** THIS IS THE UPDATED STEP ***
+        # Replace the placeholder with the exact version
+        sed -i "s/VERSION_PLACEHOLDER/${VERSION}-${PPA_VERSION_SUFFIX}/g" debian/control
+        
+        # Update changelog
+        dch -v "${VERSION}-${PPA_VERSION_SUFFIX}" "Automated PPA build for ${{ github.event.inputs.scrcpy_version }}."
+        dch -r "" --distribution ${{ github.event.inputs.ppa_target }}
+
+    - name: 6. Build and Upload scrcpy (client)
+      run: |
+        VERSION=$(echo ${{ github.event.inputs.scrcpy_version }} | sed 's/^v//')
+        cd scrcpy-$VERSION
+        # Install build dependencies
+        sudo apt-get build-dep . -y
+        export DEB_SIGN_KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')
+        debuild -S --no-sign --sign-key=$DEB_SIGN_KEYID --gpg-options="--pinentry-mode loopback --passphrase $PPA_GPG_PASSPHRASE"
+        cd ..
+        dput ppa:ihskas/scrcpy scrcpy_${VERSION}-*.changes
+      env:
+        PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}

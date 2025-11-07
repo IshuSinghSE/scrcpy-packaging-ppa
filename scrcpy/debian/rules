@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+export DH_VERBOSE=1
+
+%:
+	dh $@
+
+# Run meson and ninja manually to avoid depending on the dh 'meson' addon.
+override_dh_auto_configure:
+	meson setup builddir --prefix=/usr -Dcompile_server=false
+
+override_dh_auto_build:
+	ninja -C builddir
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/tmp ninja -C builddir install
+
